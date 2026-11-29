@@ -6,7 +6,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import team.retum.common.base.BaseViewModel
 import team.retum.common.enums.InterviewLocation
@@ -17,7 +18,6 @@ import team.retum.usecase.usecase.review.FetchReviewsUseCase
 import javax.inject.Inject
 
 private const val NUMBER_OF_ITEM_ON_PAGE = 12
-private const val LAST_INDEX_OF_PAGE = 11
 
 /**
  * 면접 후기 목록 조회 비즈니스 로직을 담당하는 뷰모델
@@ -33,6 +33,9 @@ internal class ReviewViewModel @Inject constructor(
 
     private val _reviews: SnapshotStateList<FetchReviewsEntity.Review> = mutableStateListOf()
     val reviews: List<FetchReviewsEntity.Review> = _reviews
+    private var requestGeneration = 0L
+    private var fetchReviewsJob: Job? = null
+    private var fetchReviewsCountJob: Job? = null
 
     init {
         clear()
@@ -64,92 +67,106 @@ internal class ReviewViewModel @Inject constructor(
     }
 
     internal fun clearReviews() {
+        invalidateReviewQueries()
         _reviews.clear()
-        setState { state.value.copy(page = 0L) }
+        setState {
+            state.value.copy(
+                page = 0L,
+                totalPage = 1L,
+                showReviewEmptyContent = false,
+            )
+        }
     }
 
     internal fun fetchReviews() {
+        if (fetchReviewsJob?.isActive == true) return
+
+        val generation = requestGeneration
+        val requestState = state.value
+        val nextPage = requestState.page + 1
+        if (nextPage > requestState.totalPage) return
+
         addReviewEntities()
-        addPage()
-        viewModelScope.launch(Dispatchers.IO) {
-            with(state.value) {
-                fetchReviewsUseCase(
-                    page = page.toInt(),
-                    location = location,
-                    interviewType = interviewType,
-                    companyId = null,
-                    keyword = null,
-                    year = year,
-                    code = code,
-                ).onSuccess {
-                    setState { state.value.copy(showReviewEmptyContent = it.reviews.isEmpty()) }
-                    replaceReviews(
-                        reviews = it.reviews,
+        fetchReviewsJob = viewModelScope.launch {
+            fetchReviewsUseCase(
+                page = nextPage.toInt(),
+                location = requestState.location,
+                interviewType = requestState.interviewType,
+                companyId = null,
+                keyword = null,
+                year = requestState.year,
+                code = requestState.code,
+            ).onSuccess { result ->
+                if (generation != requestGeneration) return@onSuccess
+
+                removeLoadingReviews()
+                _reviews.addAll(result.reviews)
+                setState {
+                    state.value.copy(
+                        page = nextPage,
+                        showReviewEmptyContent = nextPage == 1L && result.reviews.isEmpty(),
                     )
-                }.onFailure {
-                    postSideEffect(ReviewSideEffect.FetchErrorReview)
                 }
+            }.onFailure { exception ->
+                if (generation != requestGeneration || exception is CancellationException) return@onFailure
+
+                removeLoadingReviews()
+                postSideEffect(ReviewSideEffect.FetchErrorReview)
             }
         }
     }
 
-    private fun addPage() = setState {
-        state.value.copy(page = state.value.page + 1)
-    }
-
-    /**
-     * 리뷰 더미 데이터를 추가하는 함수
-     */
     private fun addReviewEntities() {
         repeat(NUMBER_OF_ITEM_ON_PAGE) {
             _reviews.add(FetchReviewsEntity.Review.getDefaultEntity())
         }
     }
 
-    /**
-     * 리뷰 더미 데이터를 서버로부터 받아온 리뷰 데이터로 교체하는 작업을 진행하는 함수
-     *
-     * @param reviews 서버로부터 받아온 리뷰 데이터
-     */
-    private fun replaceReviews(reviews: List<FetchReviewsEntity.Review>) {
-        val startIndex = _reviews.lastIndex - LAST_INDEX_OF_PAGE
-        runCatching {
-            reviews.forEachIndexed { index, review ->
-                _reviews[startIndex + index] = review
-            }
-            _reviews.removeAll(_reviews.filter { item -> item.reviewId == 0L })
-        }.onFailure {
-            postSideEffect(ReviewSideEffect.SetReplaceReviewError)
-        }
+    private fun removeLoadingReviews() {
+        _reviews.removeAll { it.reviewId == 0L }
     }
 
     internal fun fetchTotalReviewCount() {
-        with(state.value) {
-            viewModelScope.launch(Dispatchers.IO) {
-                fetchReviewsCountUseCase.invoke(
-                    location = location,
-                    interviewType = interviewType,
-                    keyword = null,
-                    year = year,
-                    code = code,
-                ).onSuccess {
-                    setState { copy(totalPage = it.totalPageCount) }
-                    fetchReviews()
-                }.onFailure {
-                    postSideEffect(ReviewSideEffect.FetchErrorCount)
+        val generation = requestGeneration
+        val requestState = state.value
+        fetchReviewsCountJob?.cancel()
+        fetchReviewsCountJob = viewModelScope.launch {
+            fetchReviewsCountUseCase.invoke(
+                location = requestState.location,
+                interviewType = requestState.interviewType,
+                keyword = null,
+                year = requestState.year,
+                code = requestState.code,
+            ).onSuccess { result ->
+                if (generation != requestGeneration) return@onSuccess
+
+                setState {
+                    state.value.copy(
+                        totalPage = result.totalPageCount,
+                        showReviewEmptyContent = result.totalPageCount == 0L,
+                    )
                 }
+                if (result.totalPageCount > 0L) {
+                    fetchReviews()
+                }
+            }.onFailure { exception ->
+                if (generation != requestGeneration || exception is CancellationException) return@onFailure
+
+                postSideEffect(ReviewSideEffect.FetchErrorCount)
             }
         }
     }
 
-    /**
-     * [lastVisibleItemIndex]가 현재 리뷰 목록에서 마지막 아이템인지 확인하는 함수
-     *
-     * @param lastVisibleItemIndex 화면에 보여지고 있는 마지막 아이템의 인덱스
-     * @return 마지막 아이템인지 여부를 반환
-     */
+    private fun invalidateReviewQueries() {
+        requestGeneration += 1
+        fetchReviewsJob?.cancel()
+        fetchReviewsCountJob?.cancel()
+    }
+
     internal fun whetherFetchNextPage(lastVisibleItemIndex: Int): Boolean = with(state.value) {
-        return lastVisibleItemIndex == _reviews.lastIndex && page < totalPage
+        return fetchReviewsJob?.isActive != true &&
+            lastVisibleItemIndex == _reviews.lastIndex &&
+            page < totalPage
     }
 }
 
