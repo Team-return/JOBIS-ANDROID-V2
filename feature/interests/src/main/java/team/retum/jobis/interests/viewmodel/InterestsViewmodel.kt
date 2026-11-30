@@ -50,10 +50,15 @@ internal class InterestsViewmodel @Inject constructor(
     private fun fetchInterests() {
         viewModelScope.launch(Dispatchers.IO) {
             fetchInterestsUseCase().onSuccess {
+                val selectedMajorCodes = it.interests.map { interest -> interest.code.toLong() }
                 setState {
                     state.value.copy(
                         studentName = it.studentName,
                         interestsMajorList = it.interests,
+                        selectedMajorCodes = selectedMajorCodes,
+                        selectedMajorCount = selectedMajorCodes.size,
+                        savedMajorCodes = selectedMajorCodes,
+                        isInterestsLoaded = true,
                     )
                 }
             }
@@ -73,18 +78,41 @@ internal class InterestsViewmodel @Inject constructor(
     }
 
     internal fun patchInterestsMajor() {
+        if (
+            state.value.isSubmitting ||
+            !state.value.isInterestsLoaded ||
+            state.value.selectedMajorCodes.toSet() == state.value.savedMajorCodes.toSet()
+        ) {
+            return
+        }
+
+        val selectedMajorCodes = state.value.selectedMajorCodes
+        setState {
+            state.value.copy(isSubmitting = true)
+        }
         viewModelScope.launch(Dispatchers.IO) {
             setInterestsToggleUseCase(
-                codes = InterestsToggleRequest(codeIds = state.value.selectedMajorCodes.toMutableList()),
+                codes = InterestsToggleRequest(codeIds = selectedMajorCodes),
             ).onSuccess {
+                setState {
+                    state.value.copy(
+                        savedMajorCodes = selectedMajorCodes,
+                        isSubmitting = false,
+                    )
+                }
                 postSideEffect(sideEffect = InterestsSideEffect.MoveToInterestsComplete(state.value.studentName))
             }.onFailure {
+                setState {
+                    state.value.copy(isSubmitting = false)
+                }
                 postSideEffect(sideEffect = InterestsSideEffect.PatchMajorFail)
             }
         }
     }
 
     internal fun setMajor(majorId: Long) {
+        if (state.value.isSubmitting || !state.value.isInterestsLoaded) return
+
         viewModelScope.launch {
             val currentSelected = state.value.selectedMajorCodes.toMutableList()
             if (currentSelected.contains(majorId)) {
@@ -110,6 +138,9 @@ internal data class InterestsState(
     val interestsRecruitments: InterestsRecruitmentsEntity?,
     val selectedMajorCodes: List<Long>,
     val selectedMajorCount: Int,
+    val savedMajorCodes: List<Long>,
+    val isInterestsLoaded: Boolean,
+    val isSubmitting: Boolean,
 ) {
     companion object {
         fun getInitialState() = InterestsState(
@@ -119,6 +150,9 @@ internal data class InterestsState(
             interestsRecruitments = null,
             selectedMajorCodes = emptyList(),
             selectedMajorCount = 0,
+            savedMajorCodes = emptyList(),
+            isInterestsLoaded = false,
+            isSubmitting = false,
         )
     }
 }
