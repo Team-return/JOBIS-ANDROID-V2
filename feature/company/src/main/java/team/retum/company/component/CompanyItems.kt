@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -45,17 +46,17 @@ internal fun CompanyItems(
             .padding(horizontal = 24.dp)
             .background(JobisTheme.colors.background),
     ) {
-        items(
-            count = companies.size,
-            key = { index -> index },
-        ) { index ->
+        itemsIndexed(
+            items = companies,
+            key = { index, company -> company.id.takeIf { it != 0L } ?: "company-loading-$index" },
+        ) { index, company ->
             CompanyItem(
                 onCompanyContentClick = onCompanyContentClick,
-                companyImageUrl = companies[index].logoUrl,
-                companyName = companies[index].name,
-                id = companies[index].id,
-                hasRecruitment = companies[index].hasRecruitment,
-                takeText = companies[index].takeText,
+                companyImageUrl = company.logoUrl,
+                companyName = company.name,
+                id = company.id,
+                hasRecruitment = company.hasRecruitment,
+                takeText = company.takeText,
             )
             if (whetherFetchNextPage(index)) {
                 fetchNextPage()
