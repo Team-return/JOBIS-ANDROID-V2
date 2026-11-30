@@ -5,7 +5,6 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.debounce
@@ -21,7 +20,6 @@ import javax.inject.Inject
 
 private const val SEARCH_DEBOUNCE_MILLIS = 1000L
 private const val NUMBER_OF_ITEM_ON_PAGE = 12
-private const val LAST_INDEX_OF_PAGE = 11
 
 @HiltViewModel
 internal class CompaniesViewModel @Inject constructor(
@@ -61,6 +59,7 @@ internal class CompaniesViewModel @Inject constructor(
                 name = name,
                 page = initialState.page,
                 totalPage = initialState.totalPage,
+                showCompaniesEmptyContent = initialState.showCompaniesEmptyContent,
             )
         }
     }
@@ -71,7 +70,9 @@ internal class CompaniesViewModel @Inject constructor(
         setState {
             state.value.copy(
                 page = 0,
+                totalPage = 1,
                 sortType = sortType,
+                showCompaniesEmptyContent = false,
             )
         }
         fetchTotalCompanyPageCount()
@@ -85,20 +86,26 @@ internal class CompaniesViewModel @Inject constructor(
         val name = state.value.name
         val sortType = state.value.sortType
         addCompanyEntities()
-        setState { state.value.copy(page = nextPage) }
-        fetchCompaniesJob = viewModelScope.launch(Dispatchers.IO) {
+        fetchCompaniesJob = viewModelScope.launch {
             fetchCompaniesUseCase(
                 page = nextPage,
                 name = name,
                 sortType = sortType,
-            ).onSuccess {
+            ).onSuccess { result ->
                 if (requestGeneration != queryGeneration) return@onSuccess
 
-                setState { state.value.copy(showCompaniesEmptyContent = it.companies.isEmpty()) }
-                replaceCompany(it.companies)
+                removeLoadingCompanies()
+                _companies.addAll(result.companies)
+                setState {
+                    state.value.copy(
+                        page = nextPage,
+                        showCompaniesEmptyContent = nextPage == 1 && result.companies.isEmpty(),
+                    )
+                }
             }.onFailure { exception ->
                 if (requestGeneration != queryGeneration || exception is CancellationException) return@onFailure
 
+                removeLoadingCompanies()
                 postSideEffect(CompaniesSideEffect.FetchCompaniesError)
             }
         }
@@ -110,16 +117,8 @@ internal class CompaniesViewModel @Inject constructor(
         }
     }
 
-    private fun replaceCompany(companies: List<CompaniesEntity.CompanyEntity>) {
-        val startIndex = _companies.lastIndex - LAST_INDEX_OF_PAGE
-        runCatching {
-            companies.forEachIndexed { index, companyEntity ->
-                _companies[startIndex + index] = companyEntity
-            }
-            _companies.removeAll(_companies.filter { item -> item.id == 0L })
-        }.onFailure {
-            postSideEffect(CompaniesSideEffect.FetchCompaniesError)
-        }
+    private fun removeLoadingCompanies() {
+        _companies.removeAll { it.id == 0L }
     }
 
     internal fun whetherFetchNextPage(lastVisibleItemIndex: Int): Boolean = with(state.value) {
@@ -130,12 +129,20 @@ internal class CompaniesViewModel @Inject constructor(
         val requestGeneration = queryGeneration
         val name = state.value.name
         fetchCompanyCountJob?.cancel()
-        fetchCompanyCountJob = viewModelScope.launch(Dispatchers.IO) {
-            fetchCompanyCountUseCase(name = name).onSuccess {
+        fetchCompanyCountJob = viewModelScope.launch {
+            fetchCompanyCountUseCase(name = name).onSuccess { result ->
                 if (requestGeneration != queryGeneration) return@onSuccess
 
-                setState { state.value.copy(totalPage = it.totalPageCount.toInt()) }
-                fetchCompanies()
+                val totalPage = result.totalPageCount.toInt()
+                setState {
+                    state.value.copy(
+                        totalPage = totalPage,
+                        showCompaniesEmptyContent = totalPage == 0,
+                    )
+                }
+                if (totalPage > 0) {
+                    fetchCompanies()
+                }
             }
         }
     }

@@ -49,12 +49,20 @@ internal fun Interests(
     LaunchedEffect(Unit) {
         interestsViewmodel.sideEffect.collect {
             when (it) {
+                is InterestsSideEffect.FetchInterestsFail -> {
+                    JobisToast.create(
+                        context = context,
+                        message = context.getString(R.string.cannot_fetch_interests),
+                        drawable = JobisIcon.Error,
+                    ).show()
+                }
+
                 is InterestsSideEffect.PatchMajorFail -> {
                     JobisToast.create(
                         context = context,
                         message = context.getString(R.string.cannot_submit_interests_major),
                         drawable = JobisIcon.Error,
-                    )
+                    ).show()
                 }
 
                 is InterestsSideEffect.MoveToInterestsComplete -> {
@@ -69,6 +77,7 @@ internal fun Interests(
         state = state,
         setSelectedMajor = interestsViewmodel::setMajor,
         patchInterestsMajor = interestsViewmodel::patchInterestsMajor,
+        retryFetchInterests = interestsViewmodel::retryFetchInterests,
     )
 }
 
@@ -78,12 +87,22 @@ private fun InterestsScreen(
     state: InterestsState,
     setSelectedMajor: (Long) -> Unit,
     patchInterestsMajor: () -> Unit,
+    retryFetchInterests: () -> Unit,
 ) {
-    val isButtonEnabled = state.selectedMajorCodes.isNotEmpty()
-    val buttonText = if (isButtonEnabled) {
-        stringResource(R.string.select_interests_button_count, state.selectedMajorCount)
-    } else {
-        stringResource(R.string.select_interests_button)
+    val isButtonEnabled = when {
+        state.isInterestsLoadFailed -> !state.isInterestsLoading
+        else -> {
+            state.isInterestsLoaded &&
+                !state.isSubmitting &&
+                state.selectedMajorCodes.toSet() != state.savedMajorCodes.toSet()
+        }
+    }
+    val buttonText = when {
+        state.isInterestsLoadFailed -> stringResource(R.string.retry_fetch_interests)
+        state.selectedMajorCodes.isNotEmpty() -> {
+            stringResource(R.string.select_interests_button_count, state.selectedMajorCount)
+        }
+        else -> stringResource(R.string.select_interests_button)
     }
 
     Column(
@@ -106,7 +125,13 @@ private fun InterestsScreen(
         JobisButton(
             text = buttonText,
             color = ButtonColor.Primary,
-            onClick = { patchInterestsMajor() },
+            onClick = {
+                if (state.isInterestsLoadFailed) {
+                    retryFetchInterests()
+                } else {
+                    patchInterestsMajor()
+                }
+            },
             enabled = isButtonEnabled,
         )
     }

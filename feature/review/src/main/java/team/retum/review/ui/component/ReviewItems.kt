@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,12 +34,12 @@ internal fun ReviewItems(
     fetchNextPage: () -> Unit,
 ) {
     LazyColumn {
-        items(
-            count = reviews.size,
-            key = { index -> index },
-        ) { index ->
+        itemsIndexed(
+            items = reviews,
+            key = { index, review -> review.reviewId.takeIf { it != 0L } ?: "review-loading-$index" },
+        ) { index, review ->
             ReviewItem(
-                review = reviews[index],
+                review = review,
                 onReviewDetailClick = onReviewDetailClick,
             )
             if (whetherFetchNextPage(index)) {

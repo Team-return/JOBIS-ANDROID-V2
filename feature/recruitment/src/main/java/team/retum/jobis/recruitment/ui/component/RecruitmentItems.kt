@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -48,13 +49,13 @@ internal fun RecruitmentItems(
     fetchNextPage: () -> Unit,
 ) {
     LazyColumn {
-        items(
-            count = recruitments.size,
-            key = { index -> index },
-        ) { index ->
-            var bookmarked = recruitments[index].bookmarked
+        itemsIndexed(
+            items = recruitments,
+            key = { index, recruitment -> recruitment.id.takeIf { it != 0L } ?: "recruitment-loading-$index" },
+        ) { index, recruitment ->
+            var bookmarked = recruitment.bookmarked
             RecruitmentItem(
-                recruitment = recruitments[index],
+                recruitment = recruitment,
                 onClick = onRecruitmentClick,
                 bookmarked = bookmarked,
                 onBookmarked = { id ->

@@ -1,14 +1,16 @@
 package team.retum.common.enums
 
-enum class ApplyStatus(val value: String) {
-    REQUESTED("승인 요청"),
-    APPROVED("승인"),
-    SEND("전송"),
-    FAILED("탈락"),
-    PASS("합격"),
-    REJECTED("반려"),
-    FIELD_TRAIN("현장실습"),
-    ACCEPTANCE("근로계약"),
-    DOC_FAILED("서류 탈락"),
-    PROCESSING("진행중"),
+import team.retum.common.R
+
+enum class ApplyStatus(val labelResId: Int) {
+    REQUESTED(R.string.application_status_requested),
+    APPROVED(R.string.application_status_approved),
+    SEND(R.string.application_status_send),
+    FAILED(R.string.application_status_failed),
+    PASS(R.string.application_status_pass),
+    REJECTED(R.string.application_status_rejected),
+    FIELD_TRAIN(R.string.application_status_field_training),
+    ACCEPTANCE(R.string.application_status_acceptance),
+    DOC_FAILED(R.string.application_status_document_failed),
+    PROCESSING(R.string.application_status_processing),
 }
