@@ -1,18 +1,22 @@
 package team.retum.jobisandroidv2.root
 
 import android.annotation.SuppressLint
+import android.net.Uri
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ModalBottomSheetLayout
 import androidx.compose.material.ModalBottomSheetState
 import androidx.compose.material.ModalBottomSheetValue
 import androidx.compose.material.rememberModalBottomSheetState
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,8 +25,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
@@ -112,6 +118,7 @@ internal fun Root(
         onChangePasswordClick = onChangePasswordClick,
         onReportBugClick = onReportBugClick,
         rejectionReason = applicationData.rejectionReason,
+        rejectionAttachmentUrls = applicationData.attachmentUrls,
         navigateToLanding = navigateToLanding,
         onPostReviewClick = onPostReviewClick,
         onReviewFilterClick = onReviewFilterClick,
@@ -154,6 +161,7 @@ private fun RootScreen(
     onChangePasswordClick: () -> Unit,
     onReportBugClick: () -> Unit,
     rejectionReason: String,
+    rejectionAttachmentUrls: List<String>,
     navigateToLanding: () -> Unit,
     onPostReviewClick: (String, Long) -> Unit,
     onCompanyContentClick: (Long) -> Unit,
@@ -192,6 +200,7 @@ private fun RootScreen(
         sheetContent = {
             RejectionBottomSheet(
                 reason = rejectionReason,
+                attachmentUrls = rejectionAttachmentUrls,
                 onReApplyClick = navigateToApplicationByRejectionBottomSheet,
             )
         },
@@ -288,6 +297,7 @@ private fun RootScreen(
 @Composable
 private fun RejectionBottomSheet(
     reason: String,
+    attachmentUrls: List<String>,
     onReApplyClick: () -> Unit,
 ) {
     Column(
@@ -311,6 +321,21 @@ private fun RejectionBottomSheet(
             text = reason.ifBlank { stringResource(id = R.string.empty_rejection_reason) },
             style = JobisTypography.Body,
         )
+        if (attachmentUrls.isNotEmpty()) {
+            Column(
+                modifier = Modifier.padding(top = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                JobisText(
+                    text = stringResource(id = R.string.rejection_attachments),
+                    style = JobisTypography.SubBody,
+                    color = JobisTheme.colors.onSurfaceVariant,
+                )
+                attachmentUrls.forEach { attachmentUrl ->
+                    RejectionAttachment(attachmentUrl = attachmentUrl)
+                }
+            }
+        }
     }
     JobisButton(
         modifier = Modifier.background(JobisTheme.colors.inverseSurface),
@@ -318,4 +343,35 @@ private fun RejectionBottomSheet(
         onClick = onReApplyClick,
         color = ButtonColor.Primary,
     )
+}
+
+@Composable
+private fun RejectionAttachment(attachmentUrl: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                color = JobisTheme.colors.background,
+                shape = RoundedCornerShape(12.dp),
+            )
+            .padding(
+                horizontal = 16.dp,
+                vertical = 14.dp,
+            ),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            modifier = Modifier.size(24.dp),
+            painter = painterResource(id = R.drawable.ic_attachment),
+            contentDescription = null,
+            tint = JobisTheme.colors.onSurfaceVariant,
+        )
+        JobisText(
+            modifier = Modifier.weight(1f),
+            text = Uri.parse(attachmentUrl).lastPathSegment.orEmpty().ifBlank { attachmentUrl },
+            style = JobisTypography.Body,
+            maxLines = 1,
+        )
+    }
 }
