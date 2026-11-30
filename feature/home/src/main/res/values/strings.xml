@@ -19,14 +19,14 @@
     <string name="search_information">정보 조회</string>
 
     <string name="apply_status">지원 현황</string>
-    <string name="description_apply_status">승인요청 및 반려 상태엔 재지원 가능</string>
+    <string name="description_apply_status">승인 요청 및 반려 상태에서는 재지원할 수 있어요</string>
     <string name="empty_apply_companies">현재 지원한 기업이 없어요</string>
 
     <string name="reason_rejection">반려 사유</string>
     <string name="re_apply">재지원</string>
     <string name="cancel_application">지원 취소</string>
     <string name="cancel_application_title">지원을 취소할까요?</string>
-    <string name="cancel_application_description">취소한 지원은 되돌릴 수 없어요.</string>
+    <string name="cancel_application_description">취소한 지원은 되돌릴 수 없어요</string>
     <string name="cancel_application_failure_title">지원 취소에 실패했어요</string>
     <string name="cancel_application_failure_description">일시적인 문제가 발생했어요.\n잠시 후 다시 시도해주세요.</string>
     <string name="cancel">취소</string>
