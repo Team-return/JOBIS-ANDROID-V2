@@ -120,7 +120,7 @@ internal fun ApplyCompanyItem(
             )
             Spacer(modifier = Modifier.width(4.dp))
             JobisText(
-                text = applicationStatus.value,
+                text = stringResource(applicationStatus.labelResId),
                 style = JobisTypography.SubBody,
                 color = color,
             )
