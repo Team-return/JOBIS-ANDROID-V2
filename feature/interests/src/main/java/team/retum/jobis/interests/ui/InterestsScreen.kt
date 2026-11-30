@@ -79,8 +79,10 @@ private fun InterestsScreen(
     setSelectedMajor: (Long) -> Unit,
     patchInterestsMajor: () -> Unit,
 ) {
-    val isButtonEnabled = state.selectedMajorCodes.isNotEmpty()
-    val buttonText = if (isButtonEnabled) {
+    val isButtonEnabled = state.isInterestsLoaded &&
+        !state.isSubmitting &&
+        state.selectedMajorCodes.toSet() != state.savedMajorCodes.toSet()
+    val buttonText = if (state.selectedMajorCodes.isNotEmpty()) {
         stringResource(R.string.select_interests_button_count, state.selectedMajorCount)
     } else {
         stringResource(R.string.select_interests_button)
