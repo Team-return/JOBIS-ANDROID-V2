@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="application_status_requested">승인 요청</string>
+    <string name="application_status_approved">승인</string>
+    <string name="application_status_send">전송</string>
+    <string name="application_status_failed">탈락</string>
+    <string name="application_status_pass">합격</string>
+    <string name="application_status_rejected">반려</string>
+    <string name="application_status_field_training">현장실습</string>
+    <string name="application_status_acceptance">근로계약</string>
+    <string name="application_status_document_failed">서류 탈락</string>
+    <string name="application_status_processing">진행 중</string>
+</resources>
