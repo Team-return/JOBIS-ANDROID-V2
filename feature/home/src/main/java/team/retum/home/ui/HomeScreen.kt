@@ -59,6 +59,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import team.retum.common.enums.AttachmentType
 import team.retum.common.model.ApplicationData
 import team.retum.home.R
 import team.retum.home.model.CarouselItem
@@ -660,6 +661,9 @@ private fun ApplyStatus(
                             applicationId = it.applicationId,
                             recruitmentId = it.recruitmentId,
                             rejectionReason = "",
+                            attachmentUrls = it.attachments
+                                .filter { attachment -> attachment.type == AttachmentType.FILE }
+                                .map { attachment -> attachment.url },
                             companyLogoUrl = URLEncoder.encode(it.companyLogoUrl, "UTF8"),
                             companyName = it.company,
                             isReApply = true,
