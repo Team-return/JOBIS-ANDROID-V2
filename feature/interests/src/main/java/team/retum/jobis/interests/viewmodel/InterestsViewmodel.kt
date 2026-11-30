@@ -48,6 +48,11 @@ internal class InterestsViewmodel @Inject constructor(
     }
 
     private fun fetchInterests() {
+        if (state.value.isInterestsLoading) return
+
+        setState {
+            state.value.copy(isInterestsLoading = true)
+        }
         viewModelScope.launch(Dispatchers.IO) {
             fetchInterestsUseCase().onSuccess {
                 val selectedMajorCodes = it.interests.map { interest -> interest.code.toLong() }
@@ -59,10 +64,25 @@ internal class InterestsViewmodel @Inject constructor(
                         selectedMajorCount = selectedMajorCodes.size,
                         savedMajorCodes = selectedMajorCodes,
                         isInterestsLoaded = true,
+                        isInterestsLoading = false,
+                        isInterestsLoadFailed = false,
                     )
                 }
+            }.onFailure {
+                setState {
+                    state.value.copy(
+                        isInterestsLoaded = false,
+                        isInterestsLoading = false,
+                        isInterestsLoadFailed = true,
+                    )
+                }
+                postSideEffect(sideEffect = InterestsSideEffect.FetchInterestsFail)
             }
         }
+    }
+
+    internal fun retryFetchInterests() {
+        fetchInterests()
     }
 
     private fun fetchInterestsSearchRecruitments() {
@@ -140,6 +160,8 @@ internal data class InterestsState(
     val selectedMajorCount: Int,
     val savedMajorCodes: List<Long>,
     val isInterestsLoaded: Boolean,
+    val isInterestsLoading: Boolean,
+    val isInterestsLoadFailed: Boolean,
     val isSubmitting: Boolean,
 ) {
     companion object {
@@ -152,6 +174,8 @@ internal data class InterestsState(
             selectedMajorCount = 0,
             savedMajorCodes = emptyList(),
             isInterestsLoaded = false,
+            isInterestsLoading = false,
+            isInterestsLoadFailed = false,
             isSubmitting = false,
         )
     }
@@ -159,5 +183,6 @@ internal data class InterestsState(
 
 internal sealed class InterestsSideEffect {
     data class MoveToInterestsComplete(val studentName: String) : InterestsSideEffect()
+    data object FetchInterestsFail : InterestsSideEffect()
     data object PatchMajorFail : InterestsSideEffect()
 }
