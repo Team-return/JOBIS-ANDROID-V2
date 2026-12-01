@@ -1,6 +1,10 @@
 package team.retum.signup.ui
 
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
@@ -103,16 +107,57 @@ private fun TermsScreen(
             modifier = Modifier.weight(1f),
             factory = {
                 WebView(it).apply {
-                    webViewClient = WebViewClient()
+                    var hasPageLoadError = false
+                    var isPageLoaded = false
+
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                            hasPageLoadError = false
+                            isPageLoaded = false
+                            onReachTheEnded(false)
+                        }
+
+                        override fun onPageFinished(view: WebView, url: String) {
+                            if (!hasPageLoadError && url == BuildConfig.TERMS_URL) {
+                                isPageLoaded = true
+                                view.post {
+                                    onReachTheEnded(!view.canScrollVertically(WEB_VIEW_SCROLL_BOTTOM))
+                                }
+                            }
+                        }
+
+                        override fun onReceivedError(
+                            view: WebView,
+                            request: WebResourceRequest,
+                            error: WebResourceError,
+                        ) {
+                            if (request.isForMainFrame) {
+                                hasPageLoadError = true
+                                isPageLoaded = false
+                                onReachTheEnded(false)
+                            }
+                        }
+
+                        override fun onReceivedHttpError(
+                            view: WebView,
+                            request: WebResourceRequest,
+                            errorResponse: WebResourceResponse,
+                        ) {
+                            if (request.isForMainFrame) {
+                                hasPageLoadError = true
+                                isPageLoaded = false
+                                onReachTheEnded(false)
+                            }
+                        }
+                    }
                     settings.javaScriptEnabled = true
                     setOnScrollChangeListener { _, _, _, _, _ ->
-                        onReachTheEnded(!canScrollVertically(WEB_VIEW_SCROLL_BOTTOM))
+                        if (isPageLoaded && !hasPageLoadError) {
+                            onReachTheEnded(!canScrollVertically(WEB_VIEW_SCROLL_BOTTOM))
+                        }
                     }
                     loadUrl(BuildConfig.TERMS_URL)
                 }
-            },
-            update = {
-                it.loadUrl(BuildConfig.TERMS_URL)
             },
         )
         JobisButton(
