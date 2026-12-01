@@ -109,20 +109,31 @@ private fun TermsScreen(
                 WebView(it).apply {
                     var hasPageLoadError = false
                     var isPageLoaded = false
+                    var pageLoadGeneration = 0L
 
                     webViewClient = object : WebViewClient() {
                         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                            pageLoadGeneration += 1
                             hasPageLoadError = false
                             isPageLoaded = false
                             onReachTheEnded(false)
                         }
 
                         override fun onPageFinished(view: WebView, url: String) {
-                            if (!hasPageLoadError && url == BuildConfig.TERMS_URL) {
-                                isPageLoaded = true
-                                view.post {
-                                    onReachTheEnded(!view.canScrollVertically(WEB_VIEW_SCROLL_BOTTOM))
-                                }
+                            if (!hasPageLoadError) {
+                                view.postVisualStateCallback(
+                                    pageLoadGeneration,
+                                    object : WebView.VisualStateCallback() {
+                                        override fun onComplete(requestId: Long) {
+                                            if (requestId == pageLoadGeneration && !hasPageLoadError) {
+                                                isPageLoaded = true
+                                                onReachTheEnded(
+                                                    !view.canScrollVertically(WEB_VIEW_SCROLL_BOTTOM),
+                                                )
+                                            }
+                                        }
+                                    },
+                                )
                             }
                         }
 
@@ -156,7 +167,9 @@ private fun TermsScreen(
                             onReachTheEnded(!canScrollVertically(WEB_VIEW_SCROLL_BOTTOM))
                         }
                     }
-                    loadUrl(BuildConfig.TERMS_URL)
+                    BuildConfig.TERMS_URL
+                        .takeIf { url -> url.isNotBlank() }
+                        ?.let(::loadUrl)
                 }
             },
         )
