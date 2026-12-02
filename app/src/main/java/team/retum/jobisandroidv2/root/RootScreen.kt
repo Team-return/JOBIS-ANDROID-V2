@@ -2,6 +2,7 @@ package team.retum.jobisandroidv2.root
 
 import android.annotation.SuppressLint
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
@@ -10,9 +11,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ModalBottomSheetLayout
 import androidx.compose.material.ModalBottomSheetState
 import androidx.compose.material.ModalBottomSheetValue
@@ -30,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -305,54 +311,64 @@ private fun RejectionBottomSheet(
     attachmentUrls: List<String>,
     onReApplyClick: () -> Unit,
 ) {
+    val maxSheetHeight = LocalConfiguration.current.screenHeightDp.dp * 0.8f
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(JobisTheme.colors.inverseSurface)
-            .padding(
-                start = 24.dp,
-                end = 24.dp,
-                top = 24.dp,
-                bottom = 16.dp,
-            ),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .heightIn(max = maxSheetHeight)
+            .background(JobisTheme.colors.inverseSurface),
     ) {
-        JobisText(
-            text = stringResource(id = R.string.reason_rejection),
-            style = JobisTypography.SubBody,
-            color = JobisTheme.colors.onSurfaceVariant,
-        )
-        JobisText(
-            text = reason.ifBlank { stringResource(id = R.string.empty_rejection_reason) },
-            style = JobisTypography.Body,
-        )
-        if (attachmentUrls.isNotEmpty()) {
-            Column(
-                modifier = Modifier.padding(top = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                JobisText(
-                    text = stringResource(id = R.string.rejection_attachments),
-                    style = JobisTypography.SubBody,
-                    color = JobisTheme.colors.onSurfaceVariant,
-                )
-                attachmentUrls.forEach { attachmentUrl ->
-                    RejectionAttachment(attachmentUrl = attachmentUrl)
+        Column(
+            modifier = Modifier
+                .weight(weight = 1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = 24.dp,
+                    end = 24.dp,
+                    top = 24.dp,
+                    bottom = 16.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            JobisText(
+                text = stringResource(id = R.string.reason_rejection),
+                style = JobisTypography.SubBody,
+                color = JobisTheme.colors.onSurfaceVariant,
+            )
+            JobisText(
+                text = reason.ifBlank { stringResource(id = R.string.empty_rejection_reason) },
+                style = JobisTypography.Body,
+            )
+            if (attachmentUrls.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.padding(top = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    JobisText(
+                        text = stringResource(id = R.string.rejection_attachments),
+                        style = JobisTypography.SubBody,
+                        color = JobisTheme.colors.onSurfaceVariant,
+                    )
+                    attachmentUrls.forEach { attachmentUrl ->
+                        RejectionAttachment(attachmentUrl = attachmentUrl)
+                    }
                 }
             }
         }
+        JobisButton(
+            text = stringResource(id = R.string.re_apply),
+            onClick = onReApplyClick,
+            color = ButtonColor.Primary,
+        )
     }
-    JobisButton(
-        modifier = Modifier.background(JobisTheme.colors.inverseSurface),
-        text = stringResource(id = R.string.re_apply),
-        onClick = onReApplyClick,
-        color = ButtonColor.Primary,
-    )
 }
 
 @Composable
 private fun RejectionAttachment(attachmentUrl: String) {
+    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
+    val openFailureMessage = stringResource(id = R.string.toast_attachment_open_failure)
     val attachmentUri = if (attachmentUrl.startsWith("http")) {
         attachmentUrl
     } else {
@@ -367,7 +383,12 @@ private fun RejectionAttachment(attachmentUrl: String) {
                 color = JobisTheme.colors.background,
                 shape = RoundedCornerShape(12.dp),
             )
-            .clickable { uriHandler.openUri(attachmentUri) }
+            .clickable {
+                runCatching { uriHandler.openUri(attachmentUri) }
+                    .onFailure {
+                        Toast.makeText(context, openFailureMessage, Toast.LENGTH_SHORT).show()
+                    }
+            }
             .padding(
                 horizontal = 16.dp,
                 vertical = 14.dp,
