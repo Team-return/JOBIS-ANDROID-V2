@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,7 +28,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,6 +43,7 @@ import kotlinx.coroutines.launch
 import team.retum.bookmark.navigation.NAVIGATION_BOOKMARK
 import team.retum.bookmark.navigation.bookmarks
 import team.retum.common.model.ApplicationData
+import team.retum.common.utils.ResourceKeys
 import team.retum.company.navigation.NAVIGATION_COMPANIES
 import team.retum.company.navigation.companies
 import team.retum.home.R
@@ -348,13 +352,22 @@ private fun RejectionBottomSheet(
 
 @Composable
 private fun RejectionAttachment(attachmentUrl: String) {
+    val uriHandler = LocalUriHandler.current
+    val attachmentUri = if (attachmentUrl.startsWith("http")) {
+        attachmentUrl
+    } else {
+        ResourceKeys.IMAGE_URL + attachmentUrl
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
             .background(
                 color = JobisTheme.colors.background,
                 shape = RoundedCornerShape(12.dp),
             )
+            .clickable { uriHandler.openUri(attachmentUri) }
             .padding(
                 horizontal = 16.dp,
                 vertical = 14.dp,
