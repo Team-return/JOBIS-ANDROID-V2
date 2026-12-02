@@ -26,6 +26,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -129,6 +130,7 @@ internal fun Root(
         onChangePasswordClick = onChangePasswordClick,
         onReportBugClick = onReportBugClick,
         rejectionReason = applicationData.rejectionReason,
+        rejectionApplicationId = applicationData.applicationId,
         rejectionAttachmentUrls = applicationData.attachmentUrls,
         navigateToLanding = navigateToLanding,
         onPostReviewClick = onPostReviewClick,
@@ -172,6 +174,7 @@ private fun RootScreen(
     onChangePasswordClick: () -> Unit,
     onReportBugClick: () -> Unit,
     rejectionReason: String,
+    rejectionApplicationId: Long,
     rejectionAttachmentUrls: List<String>,
     navigateToLanding: () -> Unit,
     onPostReviewClick: (String, Long) -> Unit,
@@ -211,6 +214,7 @@ private fun RootScreen(
         sheetContent = {
             RejectionBottomSheet(
                 reason = rejectionReason,
+                applicationId = rejectionApplicationId,
                 attachmentUrls = rejectionAttachmentUrls,
                 onReApplyClick = navigateToApplicationByRejectionBottomSheet,
             )
@@ -308,10 +312,12 @@ private fun RootScreen(
 @Composable
 private fun RejectionBottomSheet(
     reason: String,
+    applicationId: Long,
     attachmentUrls: List<String>,
     onReApplyClick: () -> Unit,
 ) {
     val maxSheetHeight = LocalConfiguration.current.screenHeightDp.dp * 0.8f
+    val scrollState = key(applicationId) { rememberScrollState() }
 
     Column(
         modifier = Modifier
@@ -322,7 +328,7 @@ private fun RejectionBottomSheet(
         Column(
             modifier = Modifier
                 .weight(weight = 1f, fill = false)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(
                     start = 24.dp,
                     end = 24.dp,
