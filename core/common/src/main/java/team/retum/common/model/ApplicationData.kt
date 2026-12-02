@@ -7,6 +7,7 @@ data class ApplicationData(
     val applicationId: Long,
     val recruitmentId: Long,
     val rejectionReason: String,
+    val attachmentUrls: List<String> = emptyList(),
     val companyLogoUrl: String,
     val companyName: String,
     val isReApply: Boolean,
