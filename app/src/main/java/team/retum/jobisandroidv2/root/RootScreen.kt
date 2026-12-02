@@ -1,29 +1,46 @@
 package team.retum.jobisandroidv2.root
 
 import android.annotation.SuppressLint
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ModalBottomSheetLayout
 import androidx.compose.material.ModalBottomSheetState
 import androidx.compose.material.ModalBottomSheetValue
 import androidx.compose.material.rememberModalBottomSheetState
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -33,6 +50,7 @@ import kotlinx.coroutines.launch
 import team.retum.bookmark.navigation.NAVIGATION_BOOKMARK
 import team.retum.bookmark.navigation.bookmarks
 import team.retum.common.model.ApplicationData
+import team.retum.common.utils.ResourceKeys
 import team.retum.company.navigation.NAVIGATION_COMPANIES
 import team.retum.company.navigation.companies
 import team.retum.home.R
@@ -112,6 +130,8 @@ internal fun Root(
         onChangePasswordClick = onChangePasswordClick,
         onReportBugClick = onReportBugClick,
         rejectionReason = applicationData.rejectionReason,
+        rejectionApplicationId = applicationData.applicationId,
+        rejectionAttachmentUrls = applicationData.attachmentUrls,
         navigateToLanding = navigateToLanding,
         onPostReviewClick = onPostReviewClick,
         onReviewFilterClick = onReviewFilterClick,
@@ -154,6 +174,8 @@ private fun RootScreen(
     onChangePasswordClick: () -> Unit,
     onReportBugClick: () -> Unit,
     rejectionReason: String,
+    rejectionApplicationId: Long,
+    rejectionAttachmentUrls: List<String>,
     navigateToLanding: () -> Unit,
     onPostReviewClick: (String, Long) -> Unit,
     onCompanyContentClick: (Long) -> Unit,
@@ -192,6 +214,8 @@ private fun RootScreen(
         sheetContent = {
             RejectionBottomSheet(
                 reason = rejectionReason,
+                applicationId = rejectionApplicationId,
+                attachmentUrls = rejectionAttachmentUrls,
                 onReApplyClick = navigateToApplicationByRejectionBottomSheet,
             )
         },
@@ -288,34 +312,108 @@ private fun RootScreen(
 @Composable
 private fun RejectionBottomSheet(
     reason: String,
+    applicationId: Long,
+    attachmentUrls: List<String>,
     onReApplyClick: () -> Unit,
 ) {
+    val maxSheetHeight = LocalConfiguration.current.screenHeightDp.dp * 0.8f
+    val scrollState = key(applicationId) { rememberScrollState() }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(JobisTheme.colors.inverseSurface)
-            .padding(
-                start = 24.dp,
-                end = 24.dp,
-                top = 24.dp,
-                bottom = 16.dp,
-            ),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .heightIn(max = maxSheetHeight)
+            .background(JobisTheme.colors.inverseSurface),
     ) {
-        JobisText(
-            text = stringResource(id = R.string.reason_rejection),
-            style = JobisTypography.SubBody,
-            color = JobisTheme.colors.onSurfaceVariant,
-        )
-        JobisText(
-            text = reason.ifBlank { stringResource(id = R.string.empty_rejection_reason) },
-            style = JobisTypography.Body,
+        Column(
+            modifier = Modifier
+                .weight(weight = 1f, fill = false)
+                .verticalScroll(scrollState)
+                .padding(
+                    start = 24.dp,
+                    end = 24.dp,
+                    top = 24.dp,
+                    bottom = 16.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            JobisText(
+                text = stringResource(id = R.string.reason_rejection),
+                style = JobisTypography.SubBody,
+                color = JobisTheme.colors.onSurfaceVariant,
+            )
+            JobisText(
+                text = reason.ifBlank { stringResource(id = R.string.empty_rejection_reason) },
+                style = JobisTypography.Body,
+            )
+            if (attachmentUrls.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.padding(top = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    JobisText(
+                        text = stringResource(id = R.string.rejection_attachments),
+                        style = JobisTypography.SubBody,
+                        color = JobisTheme.colors.onSurfaceVariant,
+                    )
+                    attachmentUrls.forEach { attachmentUrl ->
+                        RejectionAttachment(attachmentUrl = attachmentUrl)
+                    }
+                }
+            }
+        }
+        JobisButton(
+            text = stringResource(id = R.string.re_apply),
+            onClick = onReApplyClick,
+            color = ButtonColor.Primary,
         )
     }
-    JobisButton(
-        modifier = Modifier.background(JobisTheme.colors.inverseSurface),
-        text = stringResource(id = R.string.re_apply),
-        onClick = onReApplyClick,
-        color = ButtonColor.Primary,
-    )
+}
+
+@Composable
+private fun RejectionAttachment(attachmentUrl: String) {
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    val openFailureMessage = stringResource(id = R.string.toast_attachment_open_failure)
+    val attachmentUri = if (attachmentUrl.startsWith("http")) {
+        attachmentUrl
+    } else {
+        ResourceKeys.IMAGE_URL + attachmentUrl
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                color = JobisTheme.colors.background,
+                shape = RoundedCornerShape(12.dp),
+            )
+            .clickable {
+                runCatching { uriHandler.openUri(attachmentUri) }
+                    .onFailure {
+                        Toast.makeText(context, openFailureMessage, Toast.LENGTH_SHORT).show()
+                    }
+            }
+            .padding(
+                horizontal = 16.dp,
+                vertical = 14.dp,
+            ),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            modifier = Modifier.size(24.dp),
+            painter = painterResource(id = R.drawable.ic_attachment),
+            contentDescription = null,
+            tint = JobisTheme.colors.onSurfaceVariant,
+        )
+        JobisText(
+            modifier = Modifier.weight(1f),
+            text = Uri.parse(attachmentUrl).lastPathSegment.orEmpty().ifBlank { attachmentUrl },
+            style = JobisTypography.Body,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }

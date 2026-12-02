@@ -110,7 +110,10 @@ internal class HomeViewModel @Inject constructor(
             fetchRejectionReasonUseCase(applicationId = applicationData.applicationId).onSuccess {
                 postSideEffect(
                     HomeSideEffect.ShowRejectionModal(
-                        applicationData = applicationData.copy(rejectionReason = it.rejectionReason.orEmpty()),
+                        applicationData = applicationData.copy(
+                            rejectionReason = it.rejectionReason.orEmpty(),
+                            attachmentUrls = it.attachmentUrls,
+                        ),
                     ),
                 )
             }.onFailure {

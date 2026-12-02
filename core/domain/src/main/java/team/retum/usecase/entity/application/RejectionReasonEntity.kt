@@ -4,8 +4,12 @@ import team.retum.network.model.response.application.FetchRejectionReasonRespons
 
 data class RejectionReasonEntity(
     val rejectionReason: String?,
+    val attachmentUrls: List<String>,
 )
 
 internal fun FetchRejectionReasonResponse.toEntity() = RejectionReasonEntity(
     rejectionReason = this.rejectionReason,
+    attachmentUrls = this.rejectionAttachments.mapNotNull {
+        it.attachmentUrl.takeIf(String::isNotBlank)
+    },
 )
